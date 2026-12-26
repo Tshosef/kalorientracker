@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Kalorientracker</title>
+<meta name="description" content="Kalorien, Gewicht und Bilanz pro Tag. Läuft offline, alle Einträge bleiben auf dem Gerät.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#EDF1F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1716" media="(prefers-color-scheme: dark)">
+<style>
+@font-face{font-family:'Barlow';font-weight:400;font-display:swap;src:url(barlow-400.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-weight:500;font-display:swap;src:url(barlow-500.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-weight:600;font-display:swap;src:url(barlow-600.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-weight:700;font-display:swap;src:url(barlow-700.woff2) format('woff2')}
+@font-face{font-family:'Barlow Semi Condensed';font-weight:500;font-display:swap;src:url(barlow-semi-500.woff2) format('woff2')}
+@font-face{font-family:'Barlow Semi Condensed';font-weight:600;font-display:swap;src:url(barlow-semi-600.woff2) format('woff2')}
+@font-face{font-family:'Barlow Semi Condensed';font-weight:700;font-display:swap;src:url(barlow-semi-700.woff2) format('woff2')}
+:root{color-scheme:light dark;--bg:light-dark(#EDF1F0,#0E1716);--card:light-dark(#fff,#182422);--ink:light-dark(#12211F,#E9F0EE);--mut:light-dark(#4C5F5C,#A3B5B1);--line:light-dark(#DDE5E3,#2B3A37);--field:light-dark(#9DAEAA,#5A6D69);--pri:light-dark(#0B5D57,#0F736B);--acc:light-dark(#0B5D57,#6CC9BD);--seg:light-dark(#D8E0DE,#263431);--soft:light-dark(#D5EBE7,#17403B);--warn:light-dark(#8A3D08,#FFB877);--warnbg:light-dark(#FFF6EC,#33210F);--zero:light-dark(#DDE3E1,#35433F);--down:light-dark(#1F7D74,#2F9488);--up:#E0812B}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 Barlow,system-ui,sans-serif;overflow:hidden}
+button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+[hidden]{display:none!important}
+h1{margin:0;font-size:28px;line-height:1.15;font-weight:700}h2{margin:0 0 4px;font-size:19px;font-weight:700}p{margin:0}
+#app{height:100dvh;max-width:480px;margin:0 auto;display:flex;flex-direction:column;position:relative}
+main{flex:1;overflow-y:auto;scrollbar-width:none;padding:16px 16px 14px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border-radius:18px;padding:14px 16px;flex:none}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.mut{color:var(--mut)}.small{font-size:14px}b{font-weight:600}
+.pri,.sec,.del{min-height:54px;border-radius:16px;font-weight:600;font-size:17px;width:100%;padding:0 12px}
+.pri{border:0;background:var(--pri);color:#fff}.sec{border:1.5px solid var(--field);background:transparent}.del{border:0;background:transparent;color:var(--warn)}
+button:disabled{opacity:.5}
+.ic{width:44px;height:44px;border:0;background:transparent;padding:10px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;display:block}
+.num{font-family:'Barlow Semi Condensed',sans-serif;font-weight:600}
+.l0{background:#0B5D57;color:#fff}.l1{background:#1F7D74;color:#fff}.l2{background:#A9D5CD;color:#12211F}.l3{background:var(--zero);color:var(--ink)}.l4{background:#FBDDBB;color:#12211F}.l5{background:#F0A354;color:#12211F}.l6{background:#A54B0C;color:#fff}
+.open{background:var(--warnbg);color:var(--warn);border:2px dashed currentColor!important}.leer{border:1px solid var(--field)!important;background:transparent;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+
+<style>
+.tile{border:0;border-radius:12px;padding:0;height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.tile small{font-size:13px;font-weight:500;line-height:1.15}.tile strong{font-size:19px;line-height:1.1}
+.tile[aria-pressed=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
+.g7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;padding:4px}
+#chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;align-items:center;flex:none}
+#chips button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;font-weight:600}#chips b{flex:none}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form label{display:flex;flex-direction:column;gap:4px;font-weight:600}.form label span{font-weight:400}
+.form input{width:100%;height:48px;border:1.5px solid var(--field);border-radius:12px;background:var(--card);padding:0 12px}
+.form .big{height:60px;font:600 32px 'Barlow Semi Condensed',sans-serif}
+.bal{grid-column:1/-1;border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:600}.bal .num{font-size:25px;font-weight:700;line-height:1.1}
+.two{grid-column:1/-1;display:grid;grid-template-columns:108px minmax(0,1fr);gap:12px}
+.date{position:relative;width:44px;height:44px;border:1px solid var(--field);border-radius:12px;padding:9px;flex:none}.date input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.date input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}.date:focus-within{outline:3px solid var(--acc)}
+#foot{padding:6px 16px 10px;flex:none}
+</style>
+<main id="v-eintragen" hidden>
+  <div class="row">
+    <div style="flex:1"><div class="mut small" id="hint"></div><h1 id="title"></h1></div>
+    <div class="date"><svg class="i" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.5h16M8 3v4M16 3v4"/></svg><input type="date" id="pick" aria-label="Datum auswählen"></div>
+    <button class="sec" id="today" style="width:auto;min-height:44px;font-size:16px;border-radius:12px;border-width:1px">Heute</button>
+  </div>
+  <div class="card" id="first" hidden><h2>Noch keine Einträge</h2><p>Verbinde deine Google-Tabelle, importiere eine Excel-Datei oder trage unten direkt den ersten Tag ein.</p><button class="pri" id="toimp" style="margin-top:12px">Verbinden oder importieren</button></div>
+  <div>
+    <div class="row"><button class="ic" id="wprev" aria-label="Vorige Woche"><svg class="i"><path d="M15 5l-7 7 7 7"/></svg></button><b id="wlabel"></b><button class="ic" id="wnext" aria-label="Nächste Woche"><svg class="i"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <div class="g7" id="week"></div>
+  </div>
+  <div id="chips" hidden></div>
+  <div class="card"><div class="form" id="f-e"></div></div>
+</main>
+<div id="foot" hidden><button class="pri" id="save">Speichern</button></div>
+
+<style>
+.segm{display:flex;background:var(--seg);border-radius:13px;padding:3px}.segm button{min-height:44px;padding:0 13px;border:0;border-radius:10px;background:transparent;font-weight:600}.segm [aria-pressed=true]{background:var(--card)}
+#cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}#cal .tile{height:60px;border-radius:10px;gap:3px}#cal .tile strong{font-size:16px;font-weight:600;line-height:1}#cal .tile small{line-height:1}
+#legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;font-size:14px}#legend div{display:flex;align-items:center;gap:8px}#legend i{width:18px;height:18px;border-radius:5px;flex:none}
+#list{display:flex;flex-direction:column;gap:6px}
+.day{width:100%;min-height:64px;padding:8px 10px 8px 14px;border:0;border-radius:14px;background:var(--card);text-align:left;display:flex;align-items:center;gap:12px}
+.day>span:first-child{width:32px;text-align:center;font-size:20px;font-weight:700;line-height:1.05}.day small{display:block;font-size:14px;font-weight:400;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.day>span:nth-child(2){flex:1}.day .chip{min-width:64px;padding:7px 8px;border-radius:10px;text-align:center}
+</style>
+<main id="v-tage" hidden>
+  <div class="row"><h1>Alle Tage</h1><div class="segm"><button id="mcal">Kalender</button><button id="mlist">Liste</button></div></div>
+  <div class="row"><button class="ic" id="mprev" aria-label="Voriger Monat"><svg class="i"><path d="M15 5l-7 7 7 7"/></svg></button><b id="mlabel" style="font-size:18px"></b><button class="ic" id="mnext" aria-label="Nächster Monat"><svg class="i"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  <div id="calbox"><div id="cal"></div><div id="legend" style="margin-top:16px"></div></div>
+  <div id="list"></div>
+</main>
+
+<style>
+#sum{background:var(--pri);color:#fff}#sum .num{font-size:44px;font-weight:700;line-height:1.1}
+.lines .row{padding:8px 0}.lines .row+.row{border-top:1px solid var(--line)}
+.pan{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex:1}.pan svg{display:block;user-select:none}.pan.more{cursor:grab}
+.bars{display:flex;margin-top:6px;font:600 13px 'Barlow Semi Condensed',sans-serif;text-align:center}.bars>div{flex:none;padding:0 3px}
+.bars .u{height:58px;display:flex;flex-direction:column;justify-content:flex-end}.bars .u i{display:block;background:var(--up);border-radius:5px 5px 0 0}
+.bars .d{height:98px;border-top:1.5px solid var(--ink)}.bars .d i{display:block;background:var(--down);border-radius:0 0 5px 5px}.bars .k{font-weight:500;color:var(--mut)}
+#dist{display:flex;gap:3px;height:26px;margin:10px 0 8px}#dist i{border-radius:5px}
+.dl{display:flex;align-items:center;gap:8px;padding:4px 0}.dl i{width:14px;height:14px;border-radius:4px}.dl span{flex:1}
+</style>
+<main id="v-auswertung" hidden>
+  <h1>Auswertung</h1>
+  <p id="nostats" class="card">Sobald du Tage eingetragen oder importiert hast, siehst du hier deine Statistiken.</p>
+  <div id="stats" style="display:flex;flex-direction:column;gap:14px">
+    <div class="card" id="sum"><div id="since"></div><div class="num" id="total"></div><div id="tsub"></div></div>
+    <div class="card lines" id="avgs"></div>
+    <div class="card" id="wcard"><div class="row"><b>Gewicht</b><b id="wtext"></b></div><div style="display:flex;margin-top:6px"><svg id="waxis" width="30" height="150" style="flex:none" aria-hidden="true"></svg><div class="pan" id="wpan" tabindex="0" role="region" aria-label="Gewichtsverlauf, seitlich verschiebbar"></div></div><p class="mut small" id="whint" style="text-align:center;margin-top:4px">Diagramm mit dem Finger seitlich verschieben</p></div>
+    <div class="card"><b>Ø Bilanz pro Tag je Woche</b><div class="pan" id="kpan" tabindex="0" role="region" aria-label="Bilanz je Woche, seitlich verschiebbar"><div class="bars" id="weeks"></div></div></div>
+    <div class="card"><b>Ø Bilanz nach Wochentag</b><div class="bars" id="wdays"></div></div>
+    <div class="card"><b id="dtitle"></b><div id="dist" aria-hidden="true"></div><div id="dlist"></div><div class="row" style="border-top:1px solid var(--line);margin-top:6px;padding-top:9px"><span>Längste Serie im Defizit</span><b id="streak"></b></div></div>
+  </div>
+</main>
+
+<style>
+#v-daten .card,#v-import .card{display:flex;flex-direction:column;gap:12px;padding:18px 16px}
+.pickr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pickr button{min-height:48px;border-radius:12px;border:1px solid var(--field);background:transparent;font-weight:600}.pickr [aria-pressed=true]{background:var(--soft);border:2px solid var(--acc)}
+fieldset{border:0;margin:0;padding:0}legend{padding:0;font-weight:600}fieldset label{display:flex;align-items:center;gap:12px;min-height:44px}fieldset input{width:20px;height:20px;margin:0;accent-color:var(--acc)}
+#v-import .lines{gap:0;padding:8px 16px}.wbox{background:var(--warnbg)!important;border:1.5px solid var(--up)}.obox{background:var(--soft)!important}
+</style>
+<main id="v-daten" hidden>
+  <h1>Daten</h1>
+  <div class="card" id="konf" hidden></div>
+  <div class="card" id="goff"><div><h2>Mit Google-Tabelle verbinden</h2><p>Einträge landen automatisch im Blatt „Tagebuch“, und Änderungen am PC kommen in die App. Adresse und Schlüssel bekommst du vom Skript in deiner Tabelle.</p></div>
+    <div class="form" style="grid-template-columns:minmax(0,1fr)"><label>Web-App-Adresse<input id="gurl" type="url" autocomplete="off" placeholder="https://script.google.com/…/exec"></label><label>Schlüssel<input id="gkey" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
+    <p id="gerr" role="alert" style="color:var(--warn);font-weight:600" hidden></p>
+    <div id="gask" hidden><p id="gasktext" style="margin-bottom:10px"></p><button class="pri" id="gboth" style="margin-bottom:8px"></button><button class="sec" id="gonly">Nur Tabelle übernehmen</button></div>
+    <button class="pri" id="gcon">Verbinden</button></div>
+  <div class="card" id="gon" hidden><div><h2>Google-Tabelle verbunden</h2><p id="gname" style="overflow-wrap:anywhere"></p><p class="mut small" id="gstat"></p></div><button class="pri" id="gsync">Jetzt abgleichen</button><button class="del" id="gcut" style="min-height:44px;font-size:16px">Verbindung trennen</button></div>
+  <div class="card"><div><h2>Excel importieren</h2><p>Deinen bisherigen Tracker als .xlsx einlesen. Vor dem Übernehmen siehst du, was erkannt wurde.</p></div><button class="pri" id="choose">Datei auswählen</button><input type="file" id="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></div>
+  <div class="card"><div><h2>Excel exportieren</h2><p>Gleicher Aufbau wie dein Tagebuch. Du kannst die Datei jederzeit wieder importieren.</p></div>
+    <div class="pickr"><button id="rall">Alle Tage</button><button id="rmon"></button></div><button class="pri" id="export"></button></div>
+  <p class="mut small" style="padding:0 4px"><span id="where"></span> <b id="lastx"></b></p>
+</main>
+<main id="v-import" hidden>
+  <div><h1>Import prüfen</h1><p class="mut" id="iname" style="overflow-wrap:anywhere"></p></div>
+  <div class="card lines" id="ilines"></div>
+  <div class="card" id="icheck"></div>
+  <fieldset id="idup"><legend id="iduptext"></legend><label><input type="radio" name="dup" id="dkeep" checked>App-Eintrag behalten</label><label><input type="radio" name="dup" id="dover">Mit Excel überschreiben</label></fieldset>
+  <div style="display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;margin-top:auto"><button class="sec" id="icancel">Abbrechen</button><button class="pri" id="iok"></button></div>
+</main>
+
+<style>
+nav{flex:none;height:70px;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+nav button{border:0;background:transparent;font-size:13px;font-weight:600;color:var(--mut);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0}nav [aria-current=page]{color:var(--acc)}
+#toast{position:absolute;left:16px;right:16px;bottom:146px;background:var(--ink);color:var(--bg);border-radius:14px;padding:10px 10px 10px 16px;display:flex;align-items:center;gap:10px;font-weight:500;z-index:3}#toast span{flex:1}#toast button{min-height:44px;border:0;background:transparent;font-weight:700;text-decoration:underline}
+#net{background:var(--warnbg);color:var(--warn);padding:8px 16px;font-weight:500;font-size:14px;flex:none;order:-1;border:0;min-height:44px;text-align:left}
+dialog{border:0;padding:18px 16px 16px;margin:auto auto 0;width:100%;max-width:480px;max-height:100dvh;overflow-y:auto;border-radius:24px 24px 0 0;background:var(--card);color:var(--ink)}dialog::backdrop{background:rgb(8 18 16/.55)}
+</style>
+<button id="net" hidden></button>
+<div id="toast" role="status" hidden><span></span><button hidden>Rückgängig</button></div>
+<nav aria-label="Hauptmenü" id="nav"></nav>
+</div>
+
+<dialog id="sheet" aria-labelledby="stitle">
+  <div class="row" style="margin-bottom:12px"><h2 id="stitle" style="font-size:24px;margin:0"></h2><button id="sclose" class="del" style="width:auto;min-height:44px;color:var(--acc);font-size:16px">Abbrechen</button></div>
+  <div class="form" id="f-s"></div>
+  <p id="serr" role="alert" style="color:var(--warn);font-weight:600;margin-top:10px"></p>
+  <button class="pri" id="ssave" style="margin-top:14px">Speichern</button>
+  <button class="del" id="sdel">Eintrag löschen</button>
+</dialog>
+
+<script>
+{
+const $ = (i) => document.getElementById(i);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'], MN = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+// Tage sind Texte JJJJ-MM-TT, gerechnet wird in UTC, damit die Zeitumstellung nichts verschiebt
+const D = (s) => new Date(s + 'T00:00:00Z');
+const add = (s, n) => { const d = D(s); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const p2 = (n) => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); };
+const wd = (s) => WD[D(s).getUTCDay()], monday = (s) => add(s, -((D(s).getUTCDay() + 6) % 7));
+const kw = (s) => { const t = D(add(monday(s), 3)); return Math.ceil(((t - Date.UTC(t.getUTCFullYear(), 0, 1)) / 864e5 + 1) / 7); };
+const short = (s) => s.slice(8) + '.' + s.slice(5, 7) + '.', long = (s) => wd(s) + ', ' + +s.slice(8) + '. ' + MN[+s.slice(5, 7) - 1];
+const num = (n) => String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+$)/g, '.');
+const sgn = (n) => (Math.round(n) > 0 ? '+' : Math.round(n) < 0 ? '−' : '') + num(n);
+const kg = (n) => n.toFixed(1).replace('.', ','), days = (n) => n + (n === 1 ? ' Tag' : ' Tage');
+const LV = [-600, -300, -100, 101, 300, 600, Infinity], tone = (b) => 'l' + LV.findIndex((x) => b < x);
+const LEG = ['Defizit über 600', 'Defizit 300–600', 'Defizit 100–300', 'ausgeglichen ±100', 'Überschuss 100–300', 'Überschuss 300–600', 'Überschuss über 600'];
+
+let data = {}, loaded = false, tab = 'eintragen', mode = 'kalender', sel = today(), mon = today().slice(0, 7), range = 'all', edit = null, imp = null, busy = false, touched = false, toastT;
+const drafts = { e: null, s: null };
+const done = (s) => !!(data[s] && data[s].b != null && data[s].e != null), bal = (s) => data[s].e - data[s].b;
+const tracked = () => Object.keys(data).filter(done).sort();
+const openDays = () => { const a = tracked()[0], o = []; if (a) for (let s = a, t = today(); s < t; s = add(s, 1)) if (!done(s)) o.push(s); return o; };
+
+function toast(t, undo) { if ($('sheet').open) { $('serr').textContent = t; return; } clearTimeout(toastT); const x = $('toast'); x.hidden = false; x.firstElementChild.textContent = t; const b = x.lastElementChild; b.hidden = !undo; b.onclick = () => { x.hidden = true; undo(); }; toastT = setTimeout(() => { x.hidden = true; }, undo ? 9000 : 4500); }
+
+/* Speicher: alles liegt als ein JSON-Text im Browser dieses Geräts */
+const KEY = 'kalorientracker.tage', GKEY = 'kalorientracker.google', XKEY = 'kalorientracker.export';
+let G = null; // Verbindung zur Google-Tabelle: {url, key, titel, zuletzt}
+try { G = JSON.parse(localStorage.getItem(GKEY)); } catch (e) {}
+const F = ['b', 'e', 'w', 'k'], fv = (x, f) => (x && x[f] != null && x[f] !== '' ? x[f] : null), same = (x, y) => F.every((f) => fv(x, f) === fv(y, f));
+// tage: Einträge, offen: noch nicht abgeglichene Tage mit ihrem letzten gemeinsamen Stand, konflikte: am PC und hier verschieden geändert
+function loadAll() {
+  const t = localStorage.getItem(KEY); if (!t) return { v: 1, tage: {}, offen: {}, konflikte: [] };
+  try { const o = JSON.parse(t); if (o && o.v === 1 && o.tage) return { v: 1, tage: o.tage, offen: o.offen || {}, konflikte: o.konflikte || [] }; throw 0; } catch (e) { localStorage.setItem(KEY + '.defekt', t); throw Error('defekt'); }
+}
+let all = null;
+function keep(o) { localStorage.setItem(KEY, JSON.stringify(o)); all = o; data = o.tage; }
+const load = () => { all = loadAll(); return all.tage; };
+// Vor jedem Schreiben neu lesen, falls die App in einem zweiten Fenster offen ist
+function commit(change, base) {
+  const o = loadAll();
+  for (const s in change) { if (G && !(s in o.offen)) o.offen[s] = (base ? base : o.tage[s]) || null; if (change[s]) o.tage[s] = change[s]; else delete o.tage[s]; }
+  keep(o); if (G) syncSoon();
+}
+async function put(s, x, base) {
+  if (!loaded) { toast('Speichern ist gerade nicht möglich.'); return false; }
+  try { commit({ [s]: x }, base); return true; } catch (e) { toast('Nicht gespeichert. Der Speicher auf dem Handy ist voll oder gesperrt.'); return false; }
+}
+
+/* Formular (Startseite "e" und Bearbeiten-Fenster "s") */
+for (const f of ['e', 's']) {
+  $('f-' + f).innerHTML = `<label>Verbrannt<span class="mut small">kcal aus Garmin</span><input class="big" id="${f}-b" inputmode="numeric" autocomplete="off" placeholder="–"></label><label>Gegessen<span class="mut small">kcal aus Yazio</span><input class="big" id="${f}-e" inputmode="numeric" autocomplete="off" placeholder="–"></label><div class="bal" id="${f}-bal"><span></span><span class="num"></span></div><div class="two"><label>Gewicht kg<input id="${f}-w" inputmode="decimal" autocomplete="off" placeholder="optional"></label><label>Kommentar / Event<input id="${f}-k" autocomplete="off" maxlength="200" placeholder="optional"></label></div>`;
+  for (const k of ['b', 'e', 'w', 'k']) $(f + '-' + k).addEventListener('input', (ev) => {
+    const el = ev.target; if (k === 'b' || k === 'e') { const v = el.value.replace(/\D/g, '').slice(0, 5); if (v !== el.value) el.value = v; }
+    drafts[f] = read(f); balance(f); if (f === 'e') { touched = true; label(); }
+  });
+}
+const read = (f) => Object.fromEntries(['b', 'e', 'w', 'k'].map((k) => [k, $(f + '-' + k).value]));
+const toDraft = (x) => ({ b: x && x.b != null ? String(x.b) : '', e: x && x.e != null ? String(x.e) : '', w: x && x.w != null ? String(x.w).replace('.', ',') : '', k: (x && x.k) || '' });
+const base = { e: null, s: null };
+function fill(f, d, x) { drafts[f] = d; base[f] = x || {}; for (const k in d) if ($(f + '-' + k).value !== d[k]) $(f + '-' + k).value = d[k]; balance(f); }
+function balance(f) { const d = read(f), full = d.b && d.e, b = d.e - d.b, el = $(f + '-bal'); el.className = 'bal ' + (full ? tone(b) : 'l3'); el.firstChild.textContent = !full ? 'Bilanz' : b < 0 ? 'Defizit' : b > 0 ? 'Überschuss' : 'Ausgeglichen'; el.lastChild.textContent = full ? sgn(b) + ' kcal' : '–'; }
+function parse(f) {
+  const d = read(f), w = d.w.trim() ? parseFloat(d.w.replace(',', '.')) : null;
+  if (w !== null && !(w >= 20 && w <= 400)) { toast('Das Gewicht sieht nicht richtig aus. Beispiel: 81,4'); $(f + '-w').focus(); return null; }
+  const x = { b: d.b ? +d.b : null, e: d.e ? +d.e : null, w, k: d.k.trim() };
+  if (x.b == null && x.e == null && w == null && !x.k) { toast('Bitte trag erst einen Wert ein.'); $(f + '-b').focus(); return null; }
+  return x;
+}
+const nextOpen = () => openDays().find((s) => s !== sel);
+function label() { const d = read('e'), n = nextOpen(); $('save').textContent = busy ? 'Speichert …' : n && d.b && d.e && !done(sel) ? 'Speichern und weiter zu ' + wd(n) + ' ' + short(n) : 'Speichern'; $('save').disabled = busy || !loaded; }
+function select(s) { sel = s; touched = false; fill('e', toDraft(data[s]), data[s]); renderEntry(); }
+
+$('save').onclick = async () => {
+  if (busy) return; const x = parse('e'); if (!x) return;
+  const s = sel, was = done(s); busy = true; label(); const ok = await put(s, x, base.e); busy = false;
+  if (!ok) { label(); return; }
+  const full = x.b != null && x.e != null; toast(short(s) + ' gespeichert' + (full ? ' · ' + sgn(x.e - x.b) + ' kcal' : s < today() ? ', Tag bleibt offen' : ''));
+  if (sel === s) { const n = nextOpen(); select(full && !was && n ? n : s); } render();
+};
+
+/* Ansichten */
+function cell(s) {
+  const x = data[s] || {}, d = done(s), a = tracked()[0], t = today(), op = !d && a && s >= a && s < t, b = d ? bal(s) : 0;
+  return { cls: d ? tone(b) : op ? 'open' : 'leer', val: d ? sgn(b) : op ? 'offen' : s === t ? 'heute' : x.k ? 'Event' : '', d, op, x };
+}
+const tile = (s, c, press) => `<button class="tile ${c.cls}" data-s="${s}" ${press === undefined ? '' : `aria-pressed="${press}"`} aria-label="${long(s)}${c.val ? ', ' + c.val : ''}">${press === undefined ? '' : `<small>${wd(s)}</small>`}<strong>${+s.slice(8)}</strong><small class="num">${c.val}</small></button>`;
+function renderEntry() {
+  const t = today(), mo = monday(sel), o = openDays();
+  $('title').textContent = long(sel); $('hint').textContent = sel === t ? 'Heute' : done(sel) ? 'Eintrag bearbeiten' : sel > t ? 'Event vormerken' : 'Tag nachtragen'; $('pick').value = sel;
+  $('wlabel').textContent = 'KW ' + kw(sel) + ' · ' + short(mo) + ' – ' + short(add(mo, 6));
+  $('week').innerHTML = [0, 1, 2, 3, 4, 5, 6].map((i) => { const s = add(mo, i); return tile(s, cell(s), s === sel); }).join('');
+  $('chips').hidden = !o.length; $('chips').innerHTML = `<b>${days(o.length)} offen</b>` + o.slice(0, 60).map((s) => `<button class="open" data-s="${s}">${wd(s)} ${short(s)}</button>`).join('');
+  $('first').hidden = !loaded || Object.keys(data).length > 0; label();
+}
+function renderDays() {
+  const y = +mon.slice(0, 4), m = +mon.slice(5), n = new Date(Date.UTC(y, m, 0)).getUTCDate(), all = Array.from({ length: n }, (_, i) => mon + '-' + p2(i + 1)), t = today();
+  $('mlabel').textContent = MN[m - 1] + ' ' + y; $('mcal').setAttribute('aria-pressed', mode === 'kalender'); $('mlist').setAttribute('aria-pressed', mode === 'liste'); $('calbox').hidden = mode !== 'kalender'; $('list').hidden = mode !== 'liste';
+  $('cal').innerHTML = [1, 2, 3, 4, 5, 6, 0].map((i) => `<div class="mut small">${WD[i]}</div>`).join('') + '<div></div>'.repeat((D(all[0]).getUTCDay() + 6) % 7) + all.map((s) => tile(s, cell(s))).join('');
+  const rows = all.filter((s) => s <= t || data[s]).reverse();
+  $('list').innerHTML = rows.map((s) => { const c = cell(s), x = c.x, sub = [x.k, x.w != null ? kg(x.w) + ' kg' : ''].filter(Boolean).join(' · ');
+    return `<button class="day" data-s="${s}"><span>${+s.slice(8)}<small>${wd(s)}</small></span><span><span class="num" style="font-weight:500">${c.d ? num(x.b) + ' verbrannt · ' + num(x.e) + ' gegessen' : c.op ? 'Noch keine Bilanz' : s === t ? 'Heute' : s > t ? 'Geplant' : 'Kein Eintrag'}</span><small>${esc(sub)}</small></span><span class="chip num ${c.cls}">${c.d || c.op ? c.val : '–'}</span></button>`; }).join('') || '<p class="card">In diesem Monat gibt es noch keine Einträge.</p>';
+}
+$('legend').innerHTML = LEG.map((t, i) => `<div><i class="l${i}"></i>${t}</div>`).join('') + '<div><i class="open"></i>offen, antippen</div>';
+
+function bars(el, items, w) {
+  const k = Math.min(0.15, 38 / Math.max(1, ...items.map((x) => x.v || 0)), 78 / Math.max(1, ...items.map((x) => -(x.v || 0))));
+  el.innerHTML = items.map(({ t, v }) => `<div style="width:${w}"><div class="u">${v > 0 ? sgn(v) + `<i style="height:${v * k}px"></i>` : ''}</div><div class="d">${v < 0 ? `<i style="height:${-v * k}px"></i>` + sgn(v) : v === 0 ? '0' : ''}</div><div class="k">${t}</div></div>`).join('');
+}
+const toEnd = {};
+function pan(el, more) { el.classList.toggle('more', more); if (toEnd[el.id] !== false) { el.scrollLeft = el.scrollWidth; toEnd[el.id] = false; } }
+function renderStats() {
+  const all = tracked(), sum = (a) => a.reduce((t, s) => t + bal(s), 0), avg = (a) => (a.length ? sum(a) / a.length : null), tx = (v) => (v === null ? '–' : sgn(v) + ' kcal');
+  $('nostats').hidden = !!all.length; $('stats').hidden = !all.length; if (!all.length) return;
+  const T = sum(all), y0 = all[0]; $('since').textContent = 'Kalorienbilanz seit ' + +y0.slice(8) + '. ' + MN[+y0.slice(5, 7) - 1] + ' ' + y0.slice(0, 4); $('total').textContent = sgn(T) + ' kcal'; $('tsub').textContent = days(all.length) + ' erfasst · rechnerisch ' + (T > 0 ? '+' : '−') + kg(Math.abs(T) / 7700) + ' kg Fett';
+  $('avgs').innerHTML = [['Ø pro Tag', avg(all)], ['Ø ohne Event-Tage', avg(all.filter((s) => !data[s].k))], ['Ø an Event-Tagen', avg(all.filter((s) => data[s].k))]].map(([a, v]) => `<div class="row"><span>${a}</span><b>${tx(v)}</b></div>`).join('');
+  // Gewicht: höchstens 10 Werte sichtbar, der Rest per Verschieben
+  const ws = Object.keys(data).filter((s) => data[s].w != null).sort(), v = ws.map((s) => data[s].w), n = v.length; $('wcard').hidden = !n;
+  if (n) {
+    $('wtext').textContent = n > 1 ? kg(v[0]) + ' → ' + kg(v[n - 1]) + ' kg' : kg(v[0]) + ' kg'; $('whint').hidden = n <= 10;
+    const W = $('wpan').clientWidth || 300, st = (W - 36) / (n > 10 ? 9 : Math.max(1, n - 1)), w = n > 10 ? (n - 1) * st + 36 : W, lo = Math.floor(Math.min(...v)) - 1, hi = Math.ceil(Math.max(...v)), y = (a) => 22 + (hi - a) / (hi - lo) * 102, x = (i) => 18 + i * st, gr = [hi, (hi + lo) / 2, lo];
+    $('waxis').innerHTML = gr.map((g) => `<text x="0" y="${y(g) + 4}" font-size="13" fill="var(--mut)">${String(g).replace('.', ',')}</text>`).join('');
+    $('wpan').innerHTML = `<svg width="${w}" height="150" role="img" aria-label="Gewicht von ${kg(v[0])} auf ${kg(v[n - 1])} Kilogramm">` + gr.map((g) => `<line x1="0" x2="${w}" y1="${y(g)}" y2="${y(g)}" stroke="var(--line)"/>`).join('') + `<polyline points="${v.map((a, i) => x(i) + ',' + y(a)).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round"/>` + v.map((a, i) => `<circle cx="${x(i)}" cy="${y(a)}" r="3.5" fill="var(--acc)"/><g text-anchor="middle" font-family="Barlow Semi Condensed,sans-serif" font-size="13"><text x="${x(i)}" y="${y(a) + (i && i < n - 1 && a < v[i - 1] && a < v[i + 1] ? 18 : -9)}" font-weight="600" fill="var(--ink)" stroke="var(--card)" stroke-width="3" paint-order="stroke">${kg(a)}</text><text x="${x(i)}" y="146" fill="var(--mut)">${+ws[i].slice(8)}.${+ws[i].slice(5, 7)}.</text></g>`).join('') + '</svg>';
+    pan($('wpan'), n > 10);
+  }
+  const wk = []; for (let a = monday(all[0]); a <= all[all.length - 1]; a = add(a, 7)) wk.push({ t: 'KW' + kw(a), v: avg(all.filter((s) => s >= a && s < add(a, 7))) });
+  bars($('weeks'), wk, 100 / 8 + '%'); pan($('kpan'), wk.length > 8);
+  bars($('wdays'), [1, 2, 3, 4, 5, 6, 0].map((i) => ({ t: WD[i], v: avg(all.filter((s) => D(s).getUTCDay() === i)) })), 100 / 7 + '%');
+  const de = all.filter((s) => bal(s) < -100).length, up = all.filter((s) => bal(s) > 100).length, parts = [['Defizit', de, 'var(--down)'], ['Ausgeglichen (±100)', all.length - de - up, 'var(--field)'], ['Überschuss', up, 'var(--up)']];
+  $('dtitle').textContent = de + ' von ' + all.length + (all.length === 1 ? ' Tag' : ' Tagen') + ' im Defizit'; $('dist').innerHTML = parts.filter((p) => p[1]).map((p) => `<i style="flex:${p[1]} 1 0;background:${p[2]}"></i>`).join(''); $('dlist').innerHTML = parts.map((p) => `<div class="dl"><i style="background:${p[2]}"></i><span>${p[0]}</span><b>${days(p[1])}</b></div>`).join('');
+  let run = 0, best = 0, last = ''; for (const s of all) { run = bal(s) < -100 ? (last === add(s, -1) ? run + 1 : 1) : 0; last = s; best = Math.max(best, run); } $('streak').textContent = days(best);
+}
+const inRange = () => Object.keys(data).filter((s) => range === 'all' || s.slice(0, 7) === mon).sort();
+function renderData() { const lx = localStorage.getItem(XKEY); $('where').textContent = G ? 'Deine Einträge liegen auf diesem Gerät und in deiner Google-Tabelle.' : 'Deine Einträge liegen nur auf diesem Gerät. Wenn du die Browserdaten löschst oder das Handy verlierst, sind sie weg. Exportiere deshalb regelmäßig eine Sicherung.'; $('lastx').textContent = G ? '' : lx ? 'Letzte Sicherung: ' + short(lx) + lx.slice(0, 4) : 'Bisher gibt es keine Sicherung.'; $('rmon').textContent = MN[+mon.slice(5) - 1] + ' ' + mon.slice(0, 4); $('rall').setAttribute('aria-pressed', range === 'all'); $('rmon').setAttribute('aria-pressed', range === 'mon'); const n = inRange().length; $('export').textContent = n ? days(n) + ' exportieren' : 'Keine Einträge vorhanden'; $('export').disabled = !n || busy; $('choose').disabled = !loaded || busy; renderSync(); }
+
+const ICON = { eintragen: ['Eintragen', 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4'], tage: ['Tage', 'M4 6h16v14H4zM4 10.5h16M8 3v4M16 3v4'], auswertung: ['Auswertung', 'M5 20v-7M12 20V5M19 20v-10'], daten: ['Daten', 'M7 4v14M3.5 14.5L7 18l3.5-3.5M17 20V6M13.5 9.5L17 6l3.5 3.5'] };
+$('nav').innerHTML = Object.entries(ICON).map(([k, [t, d]]) => `<button data-t="${k}"><svg class="i" aria-hidden="true"><path d="${d}"/></svg>${t}</button>`).join('');
+function render() {
+  for (const v of ['eintragen', 'tage', 'auswertung', 'daten', 'import']) $('v-' + v).hidden = v !== tab;
+  $('foot').hidden = tab !== 'eintragen'; for (const b of $('nav').children) b.setAttribute('aria-current', b.dataset.t === (tab === 'import' ? 'daten' : tab) ? 'page' : 'false');
+  ({ eintragen: renderEntry, tage: renderDays, auswertung: renderStats, daten: renderData, import: () => {} })[tab]();
+}
+const go = (t) => { tab = t; if (t === 'auswertung') { toEnd.wpan = toEnd.kpan = true; } render(); };
+$('nav').onclick = (e) => { const b = e.target.closest('button'); if (b) go(b.dataset.t); };
+const day = (e) => { const b = e.target.closest('[data-s]'); return b && b.dataset.s; };
+for (const i of ['week', 'chips']) $(i).onclick = (e) => { const s = day(e); if (s) select(s); };
+$('today').onclick = () => select(today()); $('pick').onchange = (e) => { if (e.target.value) select(e.target.value); };
+$('wprev').onclick = () => select(add(sel, -7)); $('wnext').onclick = () => select(add(sel, 7));
+const shift = (n) => { const d = new Date(Date.UTC(+mon.slice(0, 4), +mon.slice(5) - 1 + n, 1)); mon = d.toISOString().slice(0, 7); render(); };
+$('mprev').onclick = () => shift(-1); $('mnext').onclick = () => shift(1); $('mcal').onclick = () => { mode = 'kalender'; render(); }; $('mlist').onclick = () => { mode = 'liste'; render(); };
+$('toimp').onclick = () => go('daten'); $('rall').onclick = () => { range = 'all'; render(); }; $('rmon').onclick = () => { range = 'mon'; render(); };
+// Mit der Maus ziehen, am Handy scrollt der Finger von selbst
+for (const el of [$('wpan'), $('kpan')]) { let g = null; el.onpointerdown = (e) => { if (e.pointerType === 'mouse') { g = { x: e.clientX, l: el.scrollLeft }; el.setPointerCapture(e.pointerId); } }; el.onpointermove = (e) => { if (g) el.scrollLeft = g.l - (e.clientX - g.x); }; el.onpointerup = el.onpointercancel = () => { g = null; }; }
+let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; if (tab === 'auswertung') go(tab); } });
+
+/* Bearbeiten in "Alle Tage" */
+function openSheet(s, d) { edit = s; $('serr').textContent = ''; $('stitle').textContent = long(s); fill('s', d || toDraft(data[s]), data[s]); $('sdel').hidden = !data[s]; if (!$('sheet').open) $('sheet').showModal(); }
+for (const i of ['cal', 'list']) $(i).onclick = (e) => { const s = day(e); if (s) openSheet(s); };
+$('sheet').addEventListener('close', () => { edit = null; drafts.s = null; }); $('sclose').onclick = () => $('sheet').close(); $('sheet').onclick = (e) => { if (e.target === $('sheet') && e.clientY < $('sheet').getBoundingClientRect().top) $('sheet').close(); };
+async function fromSheet(s, x, msg, undo) {
+  $('ssave').disabled = $('sdel').disabled = true; $('ssave').textContent = 'Speichert …'; const ok = await put(s, x, base.s); $('ssave').disabled = $('sdel').disabled = false; $('ssave').textContent = 'Speichern';
+  if (!ok) return;
+  if (s === sel) { touched = false; fill('e', toDraft(data[s]), data[s]); } $('sheet').close(); render(); toast(msg, undo);
+}
+$('ssave').onclick = () => { $('serr').textContent = ''; const x = parse('s'), s = edit; if (x) fromSheet(s, x, short(s) + ' gespeichert'); };
+$('sdel').onclick = () => { const s = edit, old = data[s]; $('serr').textContent = ''; fromSheet(s, null, short(s) + ' gelöscht', async () => { if (await put(s, old)) { if (s === sel) fill('e', toDraft(old), old); render(); toast(short(s) + ' wiederhergestellt'); } }); };
+
+/* Excel */
+const lib = () => window.ExcelJS ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'exceljs.min.js'; s.onload = ok; s.onerror = () => { s.remove(); no(Error('lib')); }; document.head.append(s); });
+const val = (v) => { if (v && typeof v === 'object' && !(v instanceof Date)) { if ('result' in v) return val(v.result); if (v.richText) return v.richText.map((r) => r.text).join(''); if ('text' in v) return val(v.text); return null; } return v === undefined ? null : v; };
+const toNum = (v) => { v = val(v); if (typeof v === 'number') return isFinite(v) ? v : null; if (typeof v !== 'string') return null; let t = v.replace(/[^\d.,−+-]/g, '').replace('−', '-'); t = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /^[+-]?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t; return t && isFinite(+t) ? +t : null; };
+const toDay = (v) => { v = val(v); if (typeof v === 'number' && v > 36526 && v < 73050) v = new Date(Math.round((v - 25569) * 864e5)); if (v instanceof Date) return isNaN(v) ? null : new Date(+v + 6e4).toISOString().slice(0, 10); const m = typeof v === 'string' && v.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/); if (!m) return null; const s = m[3] + '-' + p2(m[2]) + '-' + p2(m[1]); return isNaN(D(s)) || D(s).toISOString().slice(0, 10) !== s ? null : s; };
+function readBook(wb) {
+  let best = null;
+  for (const ws of wb.worksheets) for (let r = 1; r <= Math.min(10, ws.rowCount); r++) {
+    const col = {}; ws.getRow(r).eachCell((c, i) => { const h = String(val(c.value) ?? '').toLowerCase().trim(); const k = /^datum/.test(h) ? 'd' : /^verbrannt/.test(h) ? 'b' : /^(gegessen|eingenommen)/.test(h) ? 'e' : /^bilanz/.test(h) ? 'z' : /^gewicht/.test(h) ? 'w' : /^kommentar/.test(h) ? 'k' : ''; if (k && !col[k]) col[k] = i; });
+    if (!col.d || !col.b || !col.e) continue;
+    const out = {}, bad = []; let skip = 0;
+    for (let i = r + 1; i <= ws.rowCount; i++) {
+      const row = ws.getRow(i), g = (k) => (col[k] ? row.getCell(col[k]).value : null), s = toDay(g('d')); if (!s) continue;
+      const kc = (v) => { const n = toNum(v); if (n === null) return null; if (n < 0 || n > 99999) { skip++; return null; } return Math.round(n); };
+      const b = kc(g('b')), e = kc(g('e')), k = String(val(g('k')) ?? '').trim().slice(0, 200); let w = toNum(g('w')); if (w !== null && !(w >= 20 && w <= 400)) { skip++; w = null; }
+      if (b === null && e === null && w === null && !k) continue;
+      out[s] = { b, e, w, k }; const z = toNum(g('z')); if (b !== null && e !== null && z !== null && Math.abs(z - (e - b)) > 1) bad.push([s, z, e - b]);
+    }
+    const n = Object.keys(out).length; if (n && (!best || n > Object.keys(best.out).length)) best = { out, bad, skip };
+  }
+  return best;
+}
+$('choose').onclick = () => $('file').click();
+$('file').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; $('choose').textContent = 'Datei wird gelesen …'; $('choose').disabled = true;
+  try {
+    await lib(); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(await f.arrayBuffer()); const r = readBook(wb);
+    if (!r) toast('In der Datei habe ich keine Tabelle mit Datum, Verbrannt und Gegessen gefunden.'); else { imp = { ...r, name: f.name }; showImport(); }
+  } catch (x) { toast(x.message === 'lib' ? 'Das Excel-Modul konnte nicht geladen werden. Öffne die App einmal mit Internet.' : 'Die Datei konnte nicht gelesen werden. Bitte wähl eine .xlsx-Datei.'); }
+  $('choose').textContent = 'Datei auswählen'; $('choose').disabled = false;
+};
+function showImport() {
+  const o = imp.out, k = Object.keys(o).sort(), full = k.filter((s) => o[s].b !== null && o[s].e !== null), dup = k.filter((s) => data[s]).length, y = (s) => short(s) + s.slice(0, 4);
+  $('iname').textContent = imp.name;
+  $('ilines').innerHTML = [['Zeitraum', y(k[0]) + ' – ' + y(k[k.length - 1])], ['Tage mit Bilanz', full.length], ['Gewichte', k.filter((s) => o[s].w !== null).length], ['Nur Kommentar oder unvollständig', k.length - full.length]].map(([a, b]) => `<div class="row"><span>${a}</span><b>${b}</b></div>`).join('');
+  const c = $('icheck'), bad = imp.bad; c.className = 'card ' + (bad.length || imp.skip ? 'wbox' : 'obox');
+  c.innerHTML = bad.length || imp.skip ? '<div>' + (bad.length ? `<h2>${days(bad.length)} mit abweichender Bilanz</h2>` + bad.slice(0, 5).map(([s, z, r]) => `<p>${short(s)}: in der Datei ${sgn(z)}, gerechnet ${sgn(r)}</p>`).join('') + (bad.length > 5 ? `<p>und ${bad.length - 5} weitere</p>` : '') + '<p>Die App verwendet den gerechneten Wert.</p>' : '') + (imp.skip ? `<p>${imp.skip} unplausible Werte werden ausgelassen.</p>` : '') + '</div>' : '<div><h2>Alle Bilanzen stimmen</h2><p>Die App hat jeden Tag nachgerechnet.</p></div>';
+  $('idup').hidden = !dup; $('iduptext').textContent = days(dup) + (dup === 1 ? ' steht' : ' stehen') + ' schon in der App'; $('iok').textContent = days(k.length) + ' übernehmen'; tab = 'import'; render(); $('v-import').scrollTop = 0;
+}
+$('icancel').onclick = () => { imp = null; go('daten'); };
+$('iok').onclick = async () => {
+  if (busy || !loaded) return; busy = true; const b = $('iok'), t = b.textContent, over = $('dover').checked, ch = {}; b.disabled = true; let n = 0;
+  for (const s in imp.out) if (over || !data[s]) { ch[s] = imp.out[s]; n++; }
+  try {
+    commit(ch);
+    imp = null; mode = 'kalender'; mon = today().slice(0, 7); select(openDays()[0] || today()); go('tage'); toast(days(n) + ' übernommen');
+  } catch (e) { toast('Der Import hat nicht geklappt. Der Speicher auf dem Handy ist voll oder gesperrt.'); }
+  busy = false; b.disabled = false; b.textContent = t; if (tab !== 'import') render();
+};
+async function makeBook(list) {
+  const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('Tagebuch', { views: [{ state: 'frozen', ySplit: 1 }] });
+  ws.columns = [12, 7, 6, 16, 16, 22, 12, 36].map((width) => ({ width }));
+  ws.addRow(['Datum', 'Tag', 'KW', 'Verbrannt kcal\n(Garmin)', 'Gegessen kcal\n(Yazio)', 'Bilanz kcal\n(gegessen − verbrannt)', 'Gewicht kg', 'Kommentar / Event']);
+  const COL = [['FF0B5D57', 'FFFFFFFF'], ['FF1F7D74', 'FFFFFFFF'], ['FFA9D5CD'], ['FFDDE3E1'], ['FFFBDDBB'], ['FFF0A354'], ['FFA54B0C', 'FFFFFFFF']], paint = (c, [bg, fg = 'FF12211F'], bold) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } }; c.font = { color: { argb: fg }, bold }; };
+  ws.getRow(1).height = 34; ws.getRow(1).eachCell((c) => { paint(c, COL[0], true); c.alignment = { wrapText: true, vertical: 'middle' }; });
+  for (const s of list) { const x = data[s], ok = done(s), i = ws.rowCount + 1, r = ws.addRow([D(s), wd(s) + '.', kw(s), x.b, x.e, { formula: `IF(OR(D${i}="",E${i}=""),"",E${i}-D${i})`, result: ok ? bal(s) : '' }, x.w, x.k || null]);
+    r.getCell(1).numFmt = 'dd.mm.yyyy'; r.getCell(4).numFmt = r.getCell(5).numFmt = '#,##0'; r.getCell(6).numFmt = '+#,##0;-#,##0;0'; r.getCell(7).numFmt = '0.0'; if (ok) paint(r.getCell(6), COL[+tone(bal(s))[1]]); }
+  return wb.xlsx.writeBuffer();
+}
+$('export').onclick = async () => {
+  const list = inRange(); if (busy || !list.length) return; busy = true; $('export').textContent = 'Datei wird erstellt …'; $('export').disabled = true;
+  try {
+    await lib(); const u = URL.createObjectURL(new Blob([await makeBook(list)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })), a = document.createElement('a');
+    a.href = u; a.download = 'Kalorientracker_' + (range === 'all' ? today() : mon) + '.xlsx'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+    if (range === 'all') try { localStorage.setItem(XKEY, today()); } catch (e) {} toast('Excel-Datei liegt in deinen Downloads');
+  } catch (e) { toast(e.message === 'lib' ? 'Das Excel-Modul konnte nicht geladen werden. Öffne die App einmal mit Internet.' : 'Export hat nicht geklappt. Bitte versuch es noch einmal.'); }
+  busy = false; renderData();
+};
+
+/* Abgleich mit der Google-Tabelle */
+const NAME = { b: 'Verbrannt', e: 'Gegessen', w: 'Gewicht', k: 'Kommentar' }, show = (f, v) => (v === null ? 'leer' : f === 'w' && typeof v === 'number' ? kg(v) + ' kg' : f === 'k' || typeof v !== 'number' ? '„' + v + '“' : num(v) + ' kcal');
+const ERR = { schluessel: 'Der Schlüssel stimmt nicht.', belegt: 'Die Tabelle ist gerade belegt. Bitte versuch es gleich noch einmal.', html: 'Google verlangt eine Anmeldung. Stell bei der Web-App den Zugriff auf „Jeder“.', netz: 'Google ist nicht erreichbar. Prüf Internet und Adresse.' };
+async function call(g, aenderungen) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 45000); let txt;
+  // Text statt JSON-Typ: sonst fragt der Browser vorab an, was Apps Script nicht beantwortet
+  try { txt = await (await fetch(g.url, { method: 'POST', body: JSON.stringify({ key: g.key, aenderungen }), signal: c.signal, credentials: 'omit' })).text(); } catch (e) { throw Error('netz'); } finally { clearTimeout(t); }
+  let r; try { r = JSON.parse(txt); } catch (e) { throw Error('html'); }
+  if (!r.ok) throw Error(r.fehler === 'skript' ? 'Die Tabelle meldet: ' + r.text : r.fehler); if (!r.tage) throw Error('html'); return r;
+}
+const why = (e) => ERR[e.message] || e.message;
+let syncing = false, syncT, syncErr = '', again = false;
+const syncSoon = () => { clearTimeout(syncT); syncT = setTimeout(sync, 700); };
+function take(r, sent) {
+  const o = loadAll(), n = {}; for (const s in r.tage) n[s] = { ...r.tage[s], k: r.tage[s].k || '' };
+  // Was während des Abgleichs neu eingetragen wurde, bleibt und geht beim nächsten Mal mit
+  const offen = {}; for (const s in o.offen) if (!(s in sent) || !same(o.tage[s], sent[s])) { offen[s] = n[s] || null; if (o.tage[s]) n[s] = o.tage[s]; else delete n[s]; }
+  const k = o.konflikte.filter((x) => !r.konflikte.some((y) => y.d === x.d && y.f === x.f)).concat(r.konflikte);
+  keep({ v: 1, tage: n, offen, konflikte: k }); G.titel = r.titel; G.zuletzt = Date.now(); localStorage.setItem(GKEY, JSON.stringify(G));
+}
+async function sync(manual) {
+  if (!G || !loaded) return; if (syncing) { again = true; return; } syncing = true; again = false; clearTimeout(syncT); if (tab === 'daten') renderSync();
+  const g = G;
+  try {
+    const o = loadAll(), ch = {}, sent = {}; for (const s in o.offen) { ch[s] = { neu: o.tage[s] || null, alt: o.offen[s] }; sent[s] = o.tage[s] ? { ...o.tage[s] } : null; }
+    const r = await call(g, ch); if (G === g) { take(r, sent); syncErr = ''; if (manual === true) toast('Mit Google abgeglichen'); }
+  } catch (e) { syncErr = why(e); if (manual === true) toast(syncErr); }
+  syncing = false; refresh(); if (again && !syncErr) sync();
+}
+function refresh() {
+  const free = !touched && !document.activeElement.id.startsWith('e-');
+  if (free && !(tab === 'eintragen' && busy)) fill('e', toDraft(data[sel]), data[sel]);
+  status(); if (tab !== 'import') render();
+}
+function status() {
+  if (!all) return; const n = Object.keys(all.offen).length, k = all.konflikte.length;
+  net(k ? (k === 1 ? '1 Wert weicht' : k + ' Werte weichen') + ' von der Tabelle ab. Zum Prüfen antippen.' : G && syncErr ? (n ? days(n) + ' noch nicht in der Tabelle. ' : '') + syncErr : '');
+}
+$('net').onclick = () => go('daten');
+function renderSync() {
+  $('goff').hidden = !!G; $('gon').hidden = !G; const n = all ? Object.keys(all.offen).length : 0;
+  if (G) { const z = new Date(G.zuletzt || 0), hm = p2(z.getHours()) + ':' + p2(z.getMinutes()); $('gname').textContent = G.titel || ''; $('gstat').textContent = syncing ? 'Wird abgeglichen …' : (G.zuletzt ? 'Zuletzt abgeglichen: ' + p2(z.getDate()) + '.' + p2(z.getMonth() + 1) + '. um ' + hm + ' Uhr' : 'Noch nicht abgeglichen') + (n ? ' · ' + days(n) + ' ausstehend' : ''); $('gsync').disabled = syncing; }
+  const k = all ? all.konflikte : []; $('konf').hidden = !k.length; $('konf').className = 'card wbox';
+  $('konf').innerHTML = '<div><h2>Unterschiedlich geändert</h2><p>Diese Werte wurden am PC und auf dem Handy verschieden geändert. Im Moment gilt die Tabelle.</p></div>' + k.map((x, i) => `<div><b>${short(x.d)} ${NAME[x.f]}</b><p style="overflow-wrap:anywhere">Tabelle: ${esc(show(x.f, x.tabelle))}<br>Handy: ${esc(show(x.f, x.app))}</p><div class="pickr" style="margin-top:8px"><button data-k="${i}">Tabelle behalten</button><button data-k="${i}" data-app="1">Handy übernehmen</button></div></div>`).join('');
+}
+$('konf').onclick = (e) => {
+  const b = e.target.closest('[data-k]'); if (!b) return; const o = loadAll(), x = o.konflikte.splice(+b.dataset.k, 1)[0]; keep(o);
+  if (b.dataset.app && x) { const neu = { b: null, e: null, w: null, k: '', ...data[x.d], [x.f]: x.app === null && x.f === 'k' ? '' : x.app }; commit({ [x.d]: F.some((f) => fv(neu, f) !== null) ? neu : null }); }
+  refresh();
+};
+let ask = null; const gerr = (t) => { $('gerr').hidden = !t; $('gerr').textContent = t || ''; };
+function connect(g, r, push) {
+  // Mit "push" gelten alle Tage auf dem Handy als neu, sonst zählt nur die Tabelle
+  const o = loadAll(); o.offen = {}; o.konflikte = []; if (push) for (const s in o.tage) if (!same(o.tage[s], r.tage[s])) { o.offen[s] = null; }
+  if (!push) o.tage = {}; localStorage.setItem(GKEY, JSON.stringify(g)); keep(o); G = g; syncErr = ''; ask = null; $('gask').hidden = true; $('gcon').hidden = false; $('gkey').value = '';
+  if (!push) { take(r, {}); touched = false; select(openDays()[0] || today()); toast(days(Object.keys(r.tage).length) + ' aus der Tabelle übernommen'); render(); } else sync(true);
+}
+$('gcon').onclick = async () => {
+  const g = { url: $('gurl').value.trim(), key: $('gkey').value.trim() }; gerr('');
+  if (!/^https:\/\/script\.google\.com\/(a\/)?(macros\/)?[\w.\/-]+\/exec$/.test(g.url)) return gerr('Die Adresse muss mit https://script.google.com/ anfangen und auf /exec enden.'); if (!g.key) return gerr('Bitte trag den Schlüssel ein.');
+  $('gcon').disabled = true; $('gcon').textContent = 'Verbindung wird geprüft …';
+  try {
+    const r = await call(g, {}), mine = Object.keys(data).filter((s) => !same(data[s], r.tage[s]));
+    if (!mine.length) connect(g, r, false);
+    else { ask = [g, r]; $('gasktext').textContent = 'Verbindung klappt. ' + days(mine.length) + (mine.length === 1 ? ' auf dem Handy weicht' : ' auf dem Handy weichen') + ' von der Tabelle ab, zum Beispiel ' + short(mine[0]) + ' Was soll gelten? Stehen in der Tabelle schon andere Werte, fragt die App danach einzeln nach.'; $('gboth').textContent = days(mine.length) + ' in die Tabelle übertragen'; $('gask').hidden = false; $('gcon').hidden = true; }
+  } catch (e) { gerr(why(e)); }
+  $('gcon').disabled = false; $('gcon').textContent = 'Verbinden';
+};
+$('gboth').onclick = () => ask && connect(...ask, true); $('gonly').onclick = () => ask && connect(...ask, false);
+$('gsync').onclick = () => sync(true);
+$('gcut').onclick = () => { const n = Object.keys(all.offen).length; if (n && !$('gcut').dataset.ok) { $('gcut').dataset.ok = 1; $('gcut').textContent = days(n) + ' noch nicht übertragen. Trotzdem trennen?'; return; } delete $('gcut').dataset.ok; $('gcut').textContent = 'Verbindung trennen'; localStorage.removeItem(GKEY); G = null; syncErr = ''; const o = loadAll(); o.offen = {}; o.konflikte = []; keep(o); refresh(); toast('Verbindung getrennt. Deine Einträge bleiben auf dem Handy.'); };
+addEventListener('online', () => sync()); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+
+/* Start */
+const net = (t) => { $('net').hidden = !t; $('net').textContent = t || ''; };
+let shown = today(); document.addEventListener('visibilitychange', () => { if (!document.hidden && shown !== today()) { shown = today(); if (!touched && loaded) select(openDays()[0] || shown); render(); } });
+function start() {
+  try { data = load(); loaded = true; } catch (e) { net(e.message === 'defekt' ? 'Die gespeicherten Daten sind beschädigt. Bitte importiere deine letzte Sicherung.' : 'Der Browser erlaubt kein Speichern. Öffne die App nicht im Inkognito-Modus.'); if (e.message === 'defekt') { localStorage.removeItem(KEY); loaded = true; } }
+  select(openDays()[0] || today()); render(); if (loaded) { status(); const s0 = sel; sync().then(() => { if (sel === s0 && !touched && tab === 'eintragen' && !$('sheet').open) select(openDays()[0] || today()); }); }
+  // Bittet den Browser, die Daten nicht von selbst aufzuräumen
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}
+addEventListener('storage', (e) => { if (e.key === GKEY) { try { G = JSON.parse(e.newValue); } catch (x) {} } if (e.key === KEY && loaded) { try { data = load(); } catch (x) { return; } if (!touched) fill('e', toDraft(data[sel]), data[sel]); render(); } });
+start();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
