@@ -27,8 +27,8 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;touch-action:manip
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 [hidden]{display:none!important}
 h1{margin:0;font-size:28px;line-height:1.15;font-weight:700}h2{margin:0 0 4px;font-size:19px;font-weight:700}p{margin:0}
-#app{height:100dvh;max-width:480px;margin:0 auto;display:flex;flex-direction:column;position:relative}
-main{flex:1;overflow-y:auto;scrollbar-width:none;padding:16px 16px 14px;display:flex;flex-direction:column;gap:14px}
+#app{overflow:hidden;height:100dvh;max-width:480px;margin:0 auto;display:flex;flex-direction:column;position:relative}
+main{touch-action:pan-y pinch-zoom;flex:1;overflow-y:auto;scrollbar-width:none;padding:16px 16px 14px;display:flex;flex-direction:column;gap:14px}
 .card{background:var(--card);border-radius:18px;padding:14px 16px;flex:none}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .mut{color:var(--mut)}.small{font-size:14px}b{font-weight:600}
@@ -322,6 +322,31 @@ $('toimp').onclick = () => go('daten'); $('rall').onclick = () => { range = 'all
 // Mit der Maus ziehen, am Handy scrollt der Finger von selbst
 for (const el of [$('wpan'), $('kpan')]) { let g = null; el.onpointerdown = (e) => { if (e.pointerType === 'mouse') { g = { x: e.clientX, l: el.scrollLeft }; el.setPointerCapture(e.pointerId); } }; el.onpointermove = (e) => { if (g) el.scrollLeft = g.l - (e.clientX - g.x); }; el.onpointerup = el.onpointercancel = () => { g = null; }; }
 let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; if (tab === 'auswertung') go(tab); } });
+
+/* Mit dem Finger zwischen den vier Seiten wischen */
+const PAGES = Object.keys(ICON), calm = matchMedia('(prefers-reduced-motion:reduce)'), view = () => [$('v-' + tab), $('foot')];
+let sw = null;
+const move = (x) => { for (const v of view()) v.style.transform = x ? `translateX(${x}px)` : ''; };
+const slide = (from) => { if (!calm.matches) for (const v of view()) v.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' }); };
+// Was sich selbst seitlich schieben lässt (Diagramme, offene Tage), behält seine Geste
+const ownPan = (el) => { for (; el && el.id !== 'app'; el = el.parentElement) if (el.matches('.pan,#chips') && el.scrollWidth > el.clientWidth + 1) return true; return false; };
+$('app').addEventListener('touchstart', (e) => {
+  if (sw && sw.on) move(0); sw = null; const t = e.touches[0];
+  if (e.touches.length === 1 && PAGES.includes(tab) && e.target.closest('main,#foot') && !ownPan(e.target)) sw = { x: t.clientX, y: t.clientY, dx: 0, at: e.timeStamp, on: false, tab };
+}, { passive: true });
+$('app').addEventListener('touchmove', (e) => {
+  if (!sw) return; if (e.touches.length > 1 || sw.tab !== tab) { move(0); sw = null; return; }
+  const dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;
+  if (!sw.on) { if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { sw = null; return; } if (Math.abs(dx) < 12 || Math.abs(dx) < 1.4 * Math.abs(dy)) return; sw.on = true; }
+  if (e.cancelable) e.preventDefault();
+  sw.dx = dx; const i = PAGES.indexOf(tab), end = dx > 0 ? i === 0 : i === PAGES.length - 1; move(end ? dx / 5 : dx);
+}, { passive: false });
+const swEnd = (e) => {
+  const g = sw; sw = null; if (!g || !g.on) return; move(0); if (g.tab !== tab) return;
+  const n = PAGES[PAGES.indexOf(tab) + (g.dx < 0 ? 1 : -1)], far = Math.abs(g.dx) > 90 || (Math.abs(g.dx) > 35 && Math.abs(g.dx) / Math.max(1, e.timeStamp - g.at) > 0.35);
+  if (e.type === 'touchend' && n && far) { if (document.activeElement) document.activeElement.blur(); go(n); slide(Math.sign(-g.dx) * $('app').clientWidth); } else slide(n ? g.dx : g.dx / 5);
+};
+$('app').addEventListener('touchend', swEnd); $('app').addEventListener('touchcancel', swEnd);
 
 /* Bearbeiten in "Alle Tage" */
 function openSheet(s, d) { edit = s; $('serr').textContent = ''; $('stitle').textContent = long(s); fill('s', d || toDraft(data[s]), data[s]); $('sdel').hidden = !data[s]; if (!$('sheet').open) $('sheet').showModal(); }
